@@ -1,0 +1,23 @@
+Let's create music!
+
+Don't need to open DAW on computer. Don't need to move notes with mouse.
+
+Just go to MuseLab, start coding, and press play. Below is an example:
+
+a1: 13 120 g3
+- melody: apiano 1 0
+a1.melody: 0
+- .75 .25 | 1 1  1 |  2 .75 .25 | 1 1  1 | 3
+-  g4   g | a g c5 | b4   g   g | a g d5 | c
+
+Yes, this is the Happy Birthday Song!
+
+Section "a1" has length = 13 beats, tempo = 120 bpm, and tonic = G3
+Track "melody" use acoustic piano, with volume = 1, pan = 0
+a1.melody start writing from beat 0
+"hap-py-birth-day-to-you" has rhythm "dot8th-16th-4th-4th-4th-2nd"
+"hap-py-birth-day-to-you" has melody "so-so-la-so-do-si"
+
+That's it. Start composing!
+
+(You can open examples like "Hungarian Dance No. 5" to learn the notation)

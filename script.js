@@ -960,6 +960,21 @@ function loadExampleFromUrl() {
 
 document.getElementById('timeline').addEventListener('click', handleTimelineClick);
 
+document.getElementById('timeline').addEventListener('mousemove', (e) => {
+    if (totalBeats === 0) return;
+    const tip = document.getElementById('timelineHover');
+    const rect = e.currentTarget.getBoundingClientRect();
+    const beat = Math.max(0, Math.min(totalBeats, (e.clientX - rect.left) / rect.width * totalBeats));
+    tip.textContent = +beat.toFixed(1);
+    tip.style.left = `${e.clientX}px`;
+    tip.style.top = `${e.clientY}px`;
+    tip.classList.add('visible');
+});
+
+document.getElementById('timeline').addEventListener('mouseleave', () => {
+    document.getElementById('timelineHover').classList.remove('visible');
+});
+
 document.getElementById('notation').addEventListener('input', (e) => {
     saveNotation(e.target.value);
     skipBeautify = e.inputType === 'historyUndo' || e.inputType === 'historyRedo';
