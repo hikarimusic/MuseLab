@@ -963,8 +963,11 @@ document.getElementById('timeline').addEventListener('click', handleTimelineClic
 document.getElementById('timeline').addEventListener('mousemove', (e) => {
     if (totalBeats === 0) return;
     const tip = document.getElementById('timelineHover');
-    const rect = e.currentTarget.getBoundingClientRect();
-    const beat = Math.max(0, Math.min(totalBeats, (e.clientX - rect.left) / rect.width * totalBeats));
+    const sec = e.target.closest('.timeline-section');
+    if (!sec) return;
+    const rect = sec.getBoundingClientRect();
+    const len = +sec.querySelector('.timeline-section-beats').textContent;
+    const beat = Math.max(0, Math.min(len, (e.clientX - rect.left) / rect.width * len));
     tip.textContent = +beat.toFixed(1);
     tip.style.left = `${e.clientX}px`;
     tip.style.top = `${e.clientY}px`;
