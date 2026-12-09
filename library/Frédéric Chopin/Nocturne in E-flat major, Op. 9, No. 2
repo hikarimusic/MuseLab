@@ -1,0 +1,187 @@
+a1: 49 80 ef4
+- right: apiano
+- left: apiano
+
+// C → Bdim7/C → C → C/B → A7 → A7 → Gm/D → Dm
+a1.right:
+- .5 .5 |  1.5 .5 .5 .5 1.5  1  .5 |   1 .1 .1 .1 .1 .1   1 .5 1.5  1 .5 |
+-  . g4 | [e5] [-  d e] [d] [c g4] | [e5 a4 bf  a af a] [a5 e] [g] [f e] |
+a1.left:
+- 1 |  .5   .5     .5 .5  .5      .5  .5   .5     .5  .5   .5     .5 |  .5    .5      .5  .5    .5      .5  .5    .5      .5  .5   .5     .5 |
+- . | [c2 e3-c g-c-e] [c f-b af-b-f] [c2 e3-c g-c-e] [b1 e3-c g-c-e] | [a1 e3-cs g-cs-e] [a2 e3-cs a-cs-g] [d2 d3-bf g-b-cs] [d2 d3-a f-a-d] |
+
+// G7 → E7/G♯ → Am → F♯dim7 → G7sus4 → G7 → C → C
+a1.right: 13
+- |  1.5  1  .5  1.5  1.5 | .5 .5 .5 .25 .25 .25 .25 .25 .25  1.5 1   .5 |
+- | [d5] [e b4] [c5] [a4] | [g b5 a]  [g   f   e   f  a4  b] [c5] . [g4] |
+a1.left: 13
+- |  .5   .5     .5   .5   .5     .5  .5   .5     .5   .5    .5      .5 |  .5   .5     .5  .5   .5     .5  .5   .5     .5 .5  .5     .5 |
+- | [g2 d3-b g-b-f] [gs2 e3-d b-d-e] [a2 e3-c a-c-e] [fs2 ef3-c a-c-ef] | [g2 d3-c g-c-f] [g1 d3-b g-b-f] [c2 e3-c g-c-e] [c e-c g-c-e] |
+
+// C → Bdim7/C → C → C/B → A7 → A7 → Gm/D → Dm
+a1.right: 25
+- |  1.5 .25 .25 .188 .031 .031 .25 .25 .25 .5 1 .25 .25 .188 .031 .031 .25 .25 .25 | .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 1.5  1 .5 |
+- | [e5]  [d   e    d    e    d  cs   d  e] [d c   -   d    c    d    c  b4  c5  d] |  [e af4   a  bf   a d5] [cs   f   e  bf   a  e] [g] [f e] |
+a1.left: 25
+- |  .5  .5     .5 .5  .5      .5 .5  .5     .5  .5   .5     .5 |  .5    .5      .5  .5    .5      .5  .5    .5      .5  .5   .5     .5 |
+- | [c3 e-c g-c-e] [c f-b af-b-f] [c e-c g-c-e] [b2 e3-c g-c-e] | [a2 e3-cs g-cs-e] [a2 e3-cs a-cs-g] [d2 d3-bf g-b-cs] [d2 d3-a f-a-d] |
+
+// G7 → E7/G♯ → Am → F♯dim7 → G7sus4 → G7 → C → C
+a1.right: 37
+- | .125 .125 .125 .125 .875 .062 .063 .5 .5  .5  1.5  1.5 | .5 .5 .5 .25 .25 .25 .25 .062 .188 .25 1.5 .5 .5  .5 |
+- |  [d5    e    d    e    d   cs   d] [e  e b4] [c5] [a4] | [g b5 a]  [g   f   e   f    f   a4  b] [c5  - b4 c5] |
+a1.left: 37
+- |  .5   .5     .5   .5   .5     .5  .5   .5     .5   .5    .5      .5 |  .5   .5     .5  .5   .5     .5  .5   .5     .5 .5  .5     .5 |
+- | [g2 d3-b g-b-f] [gs2 e3-d b-d-e] [a2 e3-c a-c-e] [fs2 ef3-c a-c-ef] | [g2 d3-c g-c-f] [g1 d3-b g-b-f] [c2 e3-c g-c-e] [c e-c g-c-e] |
+
+b1: 24 80 ef4
+- right: apiano
+- left: apiano
+
+// G → G → D/F♯ → D/F♯ → F → Fm → C → C
+b1.right:
+- |  1.5  1 .5 1.5  1.5 |  .5 .5 .5 .5 .25 .25 .375 .125 1.5  1.5 |
+- | [d5] [e d] [d] [a4] | [c5  c c] [c  b4  c5    d   c] [c] [g4] |
+b1.left:
+- |  .5   .5     .5  .5   .5     .5   .5   .5   .5   .5   .5   .5 |  .5   .5     .5  .5    .5      .5  .5   .5     .5 .5  .5     .5 |
+- | [g2 d3-b g-b-d] [g2 d3-b g-b-d] [fs2 d3-a a-d] [fs2 d3-a a-d] | [f2 c3-a f-a-c] [f1 c3-af f-af-c] [c2 e3-c g-c-e] [c e-c g-c-e] |
+
+// C♯dim7 → A7/C♯ → D7 → Em(add11) → Am → D7 → G → A♭7/G♭ → D♭/F → A7/E → D7 → G7
+b1.right: 12
+- |  1.5   1 .5     1.5   1.5 |   1.5    .5   .5    .5   .5    .5     .5      .5     .5   .5 |
+- | [g5] [fs e] [fs4-d] [g-b] | [e-c] [fs-b fs-a fs-b] [d-g ef-af cs-af] [cs-g-a d-fs-a f-b] |
+b1.left: 12
+- |   .5     .5      .5   .5    .5     .5  .5   .5      .5  .5   .5     .5 |  .5   .5     .5  .5   .5     .5   .5   .5 .5 .5    .5   .5 |
+- | [cs2 cs3-bf g-bf-e] [cs2 cs3-a g-a-e] [d2 d3-c a-c-fs] [e2 e3-b g-b-a] | [a1 e3-c a-c-e] [d2 d3-c a-c-d] [g-b fs-c f] [e d-a-c g-d] |
+
+a2: 24 80 ef4
+- right: apiano
+- left: apiano
+
+// C → G7/C → C → C/B → A7 → A7 → Gm/D → Dm
+a2.right:
+- | .063 .062 .063 .812 .25 .25 .25 .25 .25 .25 .375 .125  1 .5 .25 .25 .188 .031 .031 .25 .25 .25 |
+- |  [e4    g   c5    e fs4  g] [af   g  bf   b   e5   d] [d  c   -   d    c    d    c  b4  c5  d] |
+a2.left:
+- |  .5   .5     .5 .5  .5     .5 .5  .5     .5  .5   .5     .5 |
+- | [c2 e3-c g-c-e] [c f-b g-b-f] [c e-c g-c-e] [b2 e3-c g-c-e] |
+a2.right: 6
+- | .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 1.5  1 .5 |
+- | [e5 af4   a  bf   a d5] [cs   f   e  bf   a  e] [g] [f e] |
+a2.left: 6
+- |  .5    .5      .5  .5    .5      .5  .5    .5      .5  .5   .5     .5 |
+- | [a2 e3-cs g-cs-e] [a2 e3-cs a-cs-g] [d2 d3-bf g-b-cs] [d2 d3-a f-a-d] |
+
+// G7 → E7/G♯ → Am → F♯dim7 → G7sus4 → G7 → C → C
+a2.right: 12
+- | .125 .125 .125 .125 .875 .063 .062 .5 .5  .5  1.5  1.5 | .5 .5  .5 .125 .125 .125 .125 .063 .187 .125 .125 .1 .1 .1 .1 .1 1.5 .5 .5  .5 |
+- |  [d5    e    d    e    d   cs   d] [e  e b4] [c5] [a4] | [g b5 bf]   [a   af    g   fs    f    d   b4   af  g  b e5  d c]  [c  - b4 c5] |
+a2.left: 12
+- |  .5   .5     .5   .5   .5     .5  .5   .5     .5   .5    .5      .5 |  .5   .5     .5  .5   .5     .5  .5   .5   .5 .5  .5   .5 |
+- | [g2 d3-b g-b-f] [af2 e3-d b-d-e] [a2 e3-c a-c-e] [fs2 ef3-c a-c-ef] | [g2 d3-c g-c-f] [g1 d3-b g-b-f] [c2 e3-c g-e] [c e-c g-e] |
+
+b2: 24 80 ef4
+- right: apiano
+- left: apiano
+
+// G → G → D/F♯ → D/F♯ → F → Fm → C → C
+b2.right:
+- |  1.5  1 .5 1.5  1.5 | .375 .375 .375 .375 .5 .25 .25 .375 .125 1.5  1.5 |
+- | [d5] [e d] [d] [a4] |  [c5    c    c   c] [c  b4  c5    d   c] [c] [g4] |
+b2.left:
+- |  .5   .5     .5  .5   .5     .5   .5   .5   .5   .5   .5   .5 |  .5   .5     .5  .5    .5      .5  .5   .5     .5 .5  .5     .5 |
+- | [g2 d3-b g-b-d] [g2 d3-b g-b-d] [fs2 d3-a a-d] [fs2 d3-a a-d] | [f2 c3-a f-a-c] [f1 c3-af f-af-c] [c2 e3-c g-c-e] [c e-c g-c-e] |
+
+// C♯dim7 → A7/C♯ → D7 → Em(add11) → Am → D7 → G → A♭7/G♭ → D♭/F → A7/E → D7 → G7
+b2.right: 12
+- |  1.5   1 .5     1.5   1.5 |   1.5    .5   .5    .5   .5    .5     .5      .5     .5   .5 |
+- | [g5] [fs e] [fs4-d] [g-b] | [e-c] [fs-b fs-a fs-b] [d-g ef-af cs-af] [cs-g-a d-fs-a f-b] |
+b2.left: 12
+- |   .5     .5      .5   .5    .5     .5  .5   .5      .5  .5   .5     .5 |  .5   .5     .5  .5   .5     .5   .5   .5 .5 .5    .5   .5 |
+- | [cs2 cs3-bf g-bf-e] [cs2 cs3-a g-a-e] [d2 d3-c a-c-fs] [e2 e3-b g-b-a] | [a1 e3-c a-c-e] [d2 d3-c a-c-d] [g-b fs-c f] [e d-a-c g-d] |
+
+a3: 24 80 ef4
+- right: apiano
+- left: apiano
+
+// C → G7/C → C → C/B → A7 → A7 → Gm/D → Dm
+a3.right:
+- | .063 .062 .063 .812 .25 .25 .25 .25 .25 .25 .375 .125  1 .5 .25 .25 .188 .031 .031 .25 .25 .25 |
+- |  [e4    g   c5    e fs4  g] [af   g  bf   b   e5   d] [d  c   -   d    c    d    c  b4  c5  d] |
+a3.left:
+- |  .5   .5     .5 .5  .5     .5 .5  .5     .5  .5   .5     .5 |
+- | [c2 e3-c g-c-e] [c f-b g-b-f] [c e-c g-c-e] [b2 e3-c g-c-e] |
+a3.right: 6
+- | .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .063 1.437  1 .5 |
+- | [e5 af4   a  bf   a d5] [cs   f   e  bf   a  e]   [e    g] [f e] |
+a3.left: 6
+- |  .5    .5      .5  .5    .5      .5  .5    .5      .5  .5   .5     .5 |
+- | [a2 e3-cs g-cs-e] [a2 e3-cs a-cs-g] [d2 d3-bf g-b-cs] [d2 d3-a f-a-d] |
+
+// G7 → E7/G♯ → Am → F♯dim7 → G7sus4 → G7 → C → C
+a3.right: 12
+- | .125 .125 .125 .125 .875 .063 .062 .5 .5  .5  1.5  1.5 | .25 .5 .25 .375 .125 .25 .25 .125 .125 .125 .125 .083 .084 .083 .083 .084 .083   3 |
+- |  [d5    e    d    e    d   cs   d] [e  e b4] [c5] [a4] |  [g b5  bf    a  af]  [g fs]   [f  fs4    g   af    a   bf    b   e5    d   c] [c] |
+a3.left: 12
+- |  .5   .5     .5   .5   .5     .5  .5   .5     .5   .5    .5      .5 |  .5   .5     .5  .5   .5     .5  .5   .5     .5 .5  .5     .5 |
+- | [g2 d3-b g-b-f] [af2 e3-d b-d-e] [a2 e3-c a-c-e] [fs2 ef3-c a-c-ef] | [g2 d3-c g-c-f] [g1 d3-b g-b-f] [c2 e3-c g-c-e] [c e-c g-c-e] |
+
+c1: 24 80 ef4
+- right: apiano
+- left: apiano
+
+// Fm/C → Fm/C → C → C → Fm/C → Fm/C → C → C
+c1.right:
+- |  1.5 .5 .5 .5   3 | 1.5 .25 .25 .25 .25 .25 .25  1 .1 .1 .1 .1  .1  .5 .5 .5 |
+- | [c5] [d  c d] [e] |  [c   -   d   c   d   c  d] [e  c  d  c b4 c5] [c6 b5 a] |
+c1.left:
+- |  .5      .5      .5 .5     .5      .5  .5   .5     .5 .5  .5     .5 |  .5      .5      .5 .5     .5      .5  .5     .5     .5 .5  .5     .5 |
+- | [c2 f3-af-c af-c-f] [c f-af-c af-c-f] [c2 e3-c g-c-e] [c e-c g-c-e] | [c2 f3-af-c af-c-f] [c f-af-c af-c-f] [c2 e3-g-c g-c-e] [c e-c g-c-e] |
+
+// G7/C → G7/C → C → D7/F♯ → G7sus4 → G7 → C → C
+c1.right: 12
+- |   1  .5 .5 .5 .5  .5 .25 .188 .031 .031 .25 .25 .063 .437 .25 .25 .25 .25 |  .5 .5  .5 .25 .25 .25 .25 .375 .125   3 |
+- | [g5 fs] [f a4 b] [c5   d    c    d    c  b4 c5]   [c   e6   d   c  b5  a] | [af  g fs] [fs   f   f   e    e   d] [c] |
+c1.left: 12
+- |  .5  .5   .5 .5  .5   .5 .5  .5   .5   .5   .5     .5 |  .5   .5     .5  .5   .5     .5  .5   .5     .5 .5  .5     .5 |
+- | [c3 d-b g-f] [c d-b g-f] [c e-c g-e] [fs2 d3-c a-c-d] | [g2 d3-c g-c-f] [g1 d3-b g-b-f] [c2 e3-c g-c-e] [c e-c g-c-e] |
+
+c2: 53 80 ef4
+- right: apiano
+- left: apiano
+
+// Fm → Fm → C → C → Fm → Fm → C → D7/F♯
+c2.right:
+- | 1.5 .25 .25 .167 .166 .167 .167 .166 .167 1.5 1 .5 |
+- | [c5   -   d    c    d    c    d    c   d] [e] .  . |
+c2.left:
+- |  .5      .5      .5      .5     .5      .5  .5   .5     .5 .5  .5     .5 |
+- | [f1 c3-f-af f-af-c] [af-c-f f-af-c c-f-af] [c2 e3-c g-c-e] [c e-c g-c-e] |
+c2.right: 6
+- |  .5 .25 .25 .188 .031 .031 .25 .25 .25 .25 .25 .25 .125 .125 .5 .5  .5 .5   .5   .5 |
+- | [c5  f4   g    f    g    f  e]  [f  af  c5   f c6]    .  [d] [e  c c-c  - b5-b a-a] |
+c2.left: 6
+- |  .5      .5      .5      .5     .5      .5  .5   .5     .5   .5   .5     .5 |
+- | [f1 c3-f-af f-af-c] [c-f-af f-af-c c-f-af] [c2 e3-c g-c-e] [fs2 d3-c g-c-d] |
+
+// G7sus4 → E7/G♯ → Am → D7/F♯ → G5 → G7(♭9) → G7
+c2.right: 12
+- |      .5  .5     .5   .5  .5    .5    .5    1 .5   .5   .5 |       3     3 |
+- | [af5-af g-g fs-fs] [f-f e-e b4-b] [c5-c c6-c  - d5-d a-a] | [af-af] [g-g] |
+c2.left: 12
+- |  .5   .5     .5   .5   .5     .5  .5   .5     .5   .5     .5     .5 |  .5 .5  .5 .5 .5 .5  .5 .5  2 |
+- | [g2 d3-c g-c-f] [af2 e3-d b-d-e] [a2 e3-c a-c-e] [fs2 d3-a-c a-c-d] | [g1 g2 d3] [f  b g] [d4  f b] |
+
+c2.right: 24
+- |  .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 |
+- | [af6   g   a  fs  af  g]  [a  fs  af   g   a fs] [af   g   a  fs  af  g]  [a  fs  af   g   a fs] [af   g   a  fs  af  g]  [a  fs  af   g   a fs] |
+c2.right: 33
+- |  .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .25 .5 .5  .5  .5 |
+- | [af6   g   a  fs  af  g]  [a  fs  af   g   a fs] [af   g   b   a   g fs]  [f   e   d  b5  c6 a5] [g  f a4] [b] |
+
+c2.right: 41
+- |    .5 .5  .5    .5 .5  .5    .5 .5  .5    .5 .5  .5 |    1.5    1.5      3 |
+- | [e4-c  g e5] [e4-c  g e5] [e4-c  g e5] [e4-c  g e5] | [e4-c] [e5-c] [e3-c] |
+c2.left: 41
+- |  .5 .5  .5  .5 .5  .5 .5 .5  .5  .5 .5  .5 |    1.5    1.5      3 |
+- | [c2 g3 g2] [c3  g g2] [c g3 g2] [c3  g g2] | [c3-g] [c4-g] [c2-g] |

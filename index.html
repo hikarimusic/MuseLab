@@ -43,6 +43,15 @@
         </svg>
         Save
       </button>
+      <button id="rollBtn" title="Roll (Ctrl+R)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <line x1="6" y1="9" x2="11" y2="9"/>
+          <line x1="10" y1="13" x2="17" y2="13"/>
+          <line x1="7" y1="17" x2="12" y2="17"/>
+        </svg>
+        Roll
+      </button>
       <button id="playBtn" class="play-btn" title="Play (Ctrl+Enter)">
         <svg viewBox="0 0 24 24" fill="currentColor">
           <path d="M8 5v14l11-7z"/>
@@ -66,10 +75,19 @@
     <div id="status" class="status-bar"></div>
     <div id="error" class="error-bar"></div>
     <textarea id="notation" spellcheck="false" placeholder="Start composing..."></textarea>
+    <div id="roll" class="roll">
+      <canvas id="rollCanvas"></canvas>
+      <div id="rollScroller" class="roll-scroller"><div id="rollSpacer"></div></div>
+      <div id="rollLegend" class="roll-legend"></div>
+    </div>
   </div>
   <div id="examplePanel" class="side-panel">
     <h3>Examples</h3>
     <div id="exampleList" class="example-list">
+      <div class="example-item" data-file="examples/test.txt">
+        <div class="example-name">...</div>
+        <div class="example-desc">HikariMusic</div>
+      </div>
       <div class="example-item" data-file="examples/打上花火.txt">
         <div class="example-name">打上花火</div>
         <div class="example-desc">米津玄師</div>

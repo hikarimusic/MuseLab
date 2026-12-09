@@ -1,0 +1,26 @@
+a1: 10 90 d4
+- main: flute 1
+- guitar: dguit .2
+- bass: ebassp .5
+- strings: strings1 .5
+- drum1: perc .5
+- drum2: perc .2
+
+a1.main: 0
+- | .25 .25 .25 .25 | .5 .5 .25 .5 .75 .5 .25 .25 .25 .25 | .5 .5 .25 .5 .75 1.5 |
+- |  f5   e   d   c |  g  g   g  a   g  .   f   e   d   c |  d  d   d  e   e   . |
+a1.guitar: 1
+- |          1 .5 .5          .5 1 .5 |          1 .5 .5         .5 1 .5 |
+- | a2-e-g-c-e  =  =  f2-c-f-a-c =  = | g2-d-g-b-d  =  = c3-e-g-c-e =  = |
+a1.bass: 1
+- |  1 1 1 1 | 1 1  1 1 |
+- | a1 = f = | g = c2 = |
+a1.strings: 1
+- |        2        2 |        2        2 |
+- | a2-a-c-e f2-f-a-c | g2-g-b-d c3-g-c-e |
+a1.drum1: 1
+- | 1 1 .5 .5 1 | 1 1 .5 .5 1 |
+- | b s  b  b s | b s  b  b s |
+a1.drum2: 1
+- |  1 .5 .5 .5 .5 .5 .5 | .5 .5 .5 .5 .5 .5 .5 .5 |
+- | c1  - ho  - ho  - ho |  - ho  - ho  - ho  - ho |

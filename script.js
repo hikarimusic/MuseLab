@@ -363,21 +363,25 @@ function updateRuler() {
     const ruler = document.getElementById('timelineRuler');
     if (totalBeats === 0) {
         ruler.style.display = 'none';
+        drawRoll();
         return;
     }
     ruler.style.display = '';
     const percentage = (playbackStartBeat / totalBeats) * 100;
     ruler.style.left = `${percentage}%`;
+    drawRoll();
 }
 
 function renderTimeline() {
     const notation = document.getElementById('notation').value;
     const sections = parseNotation(notation);
+    lastSections = sections;
     const timelineSections = document.getElementById('timelineSections');
     timelineSections.innerHTML = '';
     if (Object.keys(sections).length === 0) {
         timelineSections.innerHTML = '<div class="timeline-empty">No sections</div>';
         totalBeats = 0;
+        refreshRoll();
         updateRuler();
         return;
     }
@@ -399,6 +403,7 @@ function renderTimeline() {
         sectionDiv.appendChild(beats);
         timelineSections.appendChild(sectionDiv);
     });
+    refreshRoll();
     updateRuler();
 }
 
@@ -408,6 +413,7 @@ function handleTimelineClick(e) {
     const clickX = e.clientX - rect.left;
     const percentage = clickX / rect.width;
     playbackStartBeat = Math.max(0, Math.min(totalBeats, percentage * totalBeats));
+    if (!isPlaying) revealRollBeat(playbackStartBeat);
     updateRuler();
 }
 
@@ -453,6 +459,11 @@ function animateRuler() {
     const ruler = document.getElementById('timelineRuler');
     const percentage = (currentBeat / totalBeats) * 100;
     ruler.style.left = `${percentage}%`;
+    rollPlayBeat = currentBeat;
+    if (rollOpen) {
+        revealRollBeat(currentBeat);
+        drawRoll();
+    }
     playbackAnimationId = requestAnimationFrame(animateRuler);
 }
 
@@ -572,9 +583,280 @@ function stop(autoStop = false) {
     if (autoStop) {
         playbackStartBeat = 0;
     }
+    rollPlayBeat = null;
+    revealRollBeat(playbackStartBeat);
     updateRuler();
     document.getElementById('playBtn').style.display = 'flex';
     document.getElementById('stopBtn').style.display = 'none';
+}
+
+// Piano Roll
+
+let rollRowHeight = 14;
+const ROLL_HEAD = 20;
+const ROLL_MEASURE = 4;
+const ROLL_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif";
+const ROLL_COLORS = ['#4ec9b0', '#569cd6', '#ce9178', '#dcdcaa', '#c586c0', '#9cdcfe', '#f48771', '#b5cea8', '#d7ba7d', '#6a9fb5'];
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
+let rollOpen = false;
+let rollData = null;
+let rollBeatWidth = 40;
+let rollCentered = false;
+let rollPlayBeat = null;
+let rollFrame = null;
+let percLabels = null;
+let lastSections = {};
+
+function noteLabel(pitch, isPerc) {
+    if (isPerc) {
+        if (!percLabels) {
+            percLabels = {};
+            Object.entries(percMap).forEach(([k, v]) => {
+                if (!percLabels[v] || k.length < percLabels[v].length) percLabels[v] = k;
+            });
+        }
+        return percLabels[pitch] ?? String(pitch);
+    }
+    return NOTE_NAMES[pitch % 12] + (Math.floor(pitch / 12) - 1);
+}
+
+function buildRollData(sections) {
+    const notes = [];
+    const bounds = [];
+    const tracks = new Map();
+    let offset = 0;
+    let endBeat = 0;
+    Object.entries(sections).forEach(([secName, section]) => {
+        bounds.push({name: secName, start: offset, length: section.length});
+        // Undo the section key so notes sit at the pitch written in the notation
+        const shift = section.key - 60;
+        Object.entries(section.tracks).forEach(([trkName, track]) => {
+            if (!tracks.has(trkName)) {
+                tracks.set(trkName, {color: ROLL_COLORS[tracks.size % ROLL_COLORS.length], muted: true});
+            }
+            const info = tracks.get(trkName);
+            const muted = track.gain === 0;
+            if (!muted) info.muted = false;
+            track.events.forEach(e => e.pitches.forEach(p => {
+                const pitch = track.isPerc ? p : p - shift;
+                if (pitch < 0 || pitch > 127) return;
+                const start = offset + e.time;
+                endBeat = Math.max(endBeat, start + e.duration);
+                notes.push({start, duration: e.duration, pitch, color: info.color, muted,
+                    isPerc: track.isPerc, label: noteLabel(pitch, track.isPerc)});
+            }));
+        });
+        offset += section.length;
+    });
+    return {notes, bounds, tracks, endBeat: Math.max(offset, endBeat)};
+}
+
+function updateRollSize() {
+    const spacer = document.getElementById('rollSpacer');
+    const beats = rollData ? rollData.endBeat : 0;
+    spacer.style.width = `${beats * rollBeatWidth + 40}px`;
+    spacer.style.height = `${ROLL_HEAD + 128 * rollRowHeight}px`;
+}
+
+function updateRollLegend() {
+    const legend = document.getElementById('rollLegend');
+    legend.innerHTML = '';
+    if (!rollData || rollData.tracks.size < 2) return;
+    rollData.tracks.forEach((info, name) => {
+        const item = document.createElement('div');
+        item.className = 'roll-legend-item' + (info.muted ? ' muted' : '');
+        const swatch = document.createElement('div');
+        swatch.className = 'roll-legend-swatch';
+        swatch.style.background = info.color;
+        const label = document.createElement('span');
+        label.textContent = name;
+        item.append(swatch, label);
+        legend.appendChild(item);
+    });
+}
+
+function refreshRoll() {
+    if (!rollOpen) return;
+    rollData = buildRollData(lastSections);
+    updateRollSize();
+    updateRollLegend();
+    const scroller = document.getElementById('rollScroller');
+    if (!rollCentered && rollData.notes.length) {
+        const melodic = rollData.notes.filter(n => !n.isPerc);
+        const pool = melodic.length ? melodic : rollData.notes;
+        let lo = 127, hi = 0;
+        pool.forEach(n => { lo = Math.min(lo, n.pitch); hi = Math.max(hi, n.pitch); });
+        const mid = (lo + hi) / 2;
+        scroller.scrollTop = ROLL_HEAD + (127.5 - mid) * rollRowHeight - scroller.clientHeight / 2;
+        rollCentered = true;
+    }
+    drawRoll();
+}
+
+function revealRollBeat(beat) {
+    if (!rollOpen) return;
+    const scroller = document.getElementById('rollScroller');
+    const x = beat * rollBeatWidth;
+    const w = scroller.clientWidth;
+    if (x < scroller.scrollLeft || x > scroller.scrollLeft + w * 0.85) {
+        scroller.scrollLeft = x - w * 0.15;
+    }
+}
+
+function scheduleRollDraw() {
+    if (rollFrame) return;
+    rollFrame = requestAnimationFrame(() => {
+        rollFrame = null;
+        drawRoll();
+    });
+}
+
+function drawRoll() {
+    if (!rollOpen) return;
+    const scroller = document.getElementById('rollScroller');
+    const canvas = document.getElementById('rollCanvas');
+    const w = scroller.clientWidth, h = scroller.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const sx = scroller.scrollLeft, sy = scroller.scrollTop, bw = rollBeatWidth;
+    const rowY = p => ROLL_HEAD + (127 - p) * rollRowHeight - sy;
+    const beatX = b => b * bw - sx;
+    const bounds = rollData ? rollData.bounds : [];
+
+    // Key rows: black keys darker, white keys lighter; stronger line at each B/C boundary
+    const pHi = Math.min(127, 127 - Math.floor(sy / rollRowHeight));
+    const pLo = Math.max(0, 127 - Math.ceil((sy + h) / rollRowHeight));
+    for (let p = pLo; p <= pHi; p++) {
+        const y = rowY(p);
+        ctx.fillStyle = BLACK_KEYS.has(p % 12) ? '#232326' : '#2c2c30';
+        ctx.fillRect(0, y, w, rollRowHeight);
+        ctx.fillStyle = p % 12 === 0 ? '#3e3e45' : '#1d1d20';
+        ctx.fillRect(0, y + rollRowHeight - 1, w, 1);
+    }
+
+    // Grid: thin beat lines, thick measure lines, accent line at section heads
+    const vLine = (x, color, width) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x - width / 2), ROLL_HEAD, width, h - ROLL_HEAD);
+    };
+    bounds.forEach(sec => {
+        const first = Math.max(1, Math.floor(sx / bw - sec.start));
+        const last = Math.min(sec.length - 1, Math.ceil((sx + w) / bw - sec.start));
+        for (let i = first; i <= last; i++) {
+            const x = beatX(sec.start + i);
+            if (i % ROLL_MEASURE === 0) vLine(x, '#4c4c55', 2);
+            else vLine(x, '#36363c', 1);
+        }
+    });
+    bounds.forEach(sec => vLine(beatX(sec.start), 'rgba(86, 156, 214, 0.7)', 2));
+    if (bounds.length) {
+        const end = bounds.at(-1);
+        vLine(beatX(end.start + end.length), 'rgba(86, 156, 214, 0.7)', 2);
+    }
+
+    // Notes
+    if (rollData) {
+        ctx.textBaseline = 'middle';
+        const fontSize = Math.max(8, Math.min(13, Math.round(rollRowHeight * 0.7)));
+        const showLabels = rollRowHeight >= 10;
+        ctx.font = `600 ${fontSize}px ${ROLL_FONT}`;
+        ctx.lineWidth = 1;
+        rollData.notes.forEach(n => {
+            const x = beatX(n.start);
+            const nw = Math.max(3, n.duration * bw - 1);
+            if (x + nw < 0 || x > w) return;
+            const y = rowY(n.pitch);
+            if (y + rollRowHeight < ROLL_HEAD || y > h) return;
+            ctx.globalAlpha = n.muted ? 0.3 : 1;
+            ctx.fillStyle = n.color;
+            ctx.beginPath();
+            const pad = rollRowHeight >= 8 ? 1.5 : 0.5;
+            if (ctx.roundRect) ctx.roundRect(x + 0.5, y + pad, nw, rollRowHeight - 2 * pad, 2);
+            else ctx.rect(x + 0.5, y + pad, nw, rollRowHeight - 2 * pad);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.stroke();
+            if (showLabels && nw >= 14) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(x + 1, y, nw - 2, rollRowHeight);
+                ctx.clip();
+                ctx.fillStyle = '#1a1a1a';
+                ctx.fillText(n.label, x + 3, y + rollRowHeight / 2 + 0.5);
+                ctx.restore();
+            }
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    // Header: section names (stick to the left edge while scrolled) and measure numbers
+    ctx.fillStyle = '#252526';
+    ctx.fillRect(0, 0, w, ROLL_HEAD);
+    ctx.fillStyle = '#3e3e42';
+    ctx.fillRect(0, ROLL_HEAD - 1, w, 1);
+    ctx.textBaseline = 'middle';
+    bounds.forEach(sec => {
+        const sx0 = beatX(sec.start), sx1 = beatX(sec.start + sec.length);
+        if (sx1 < 0 || sx0 > w) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(sx0, 0, sx1 - sx0, ROLL_HEAD);
+        ctx.clip();
+        ctx.font = `600 11px ${ROLL_FONT}`;
+        const nameW = ctx.measureText(sec.name).width;
+        const nameX = Math.min(Math.max(sx0, 0), sx1 - nameW - 8) + 4;
+        ctx.fillStyle = '#569cd6';
+        ctx.fillText(sec.name, nameX, ROLL_HEAD / 2);
+        ctx.font = `10px ${ROLL_FONT}`;
+        for (let i = 0; i < sec.length; i += ROLL_MEASURE) {
+            const x = beatX(sec.start + i);
+            if (x > w || x + ROLL_MEASURE * bw < 0) continue;
+            ctx.fillStyle = i === 0 ? 'rgba(86, 156, 214, 0.7)' : '#4c4c55';
+            ctx.fillRect(Math.round(x) - 1, ROLL_HEAD - 7, 2, 7);
+            if (i === 0 || ROLL_MEASURE * bw < 24) continue;
+            const label = String(i / ROLL_MEASURE + 1);
+            if (x + 4 < nameX + nameW + 6 && x + 4 + ctx.measureText(label).width > nameX - 2) continue;
+            ctx.fillStyle = '#808080';
+            ctx.fillText(label, x + 4, ROLL_HEAD / 2);
+        }
+        ctx.restore();
+    });
+
+    // Playhead (current position while playing, start position otherwise)
+    const px = Math.round(beatX(rollPlayBeat ?? playbackStartBeat));
+    if (px >= -2 && px <= w + 2) {
+        ctx.fillStyle = '#4ec9b0';
+        ctx.shadowColor = 'rgba(78, 201, 176, 0.6)';
+        ctx.shadowBlur = 8;
+        ctx.fillRect(px - 1, 0, 2, h);
+        ctx.shadowBlur = 0;
+    }
+}
+
+function toggleRoll() {
+    const textarea = document.getElementById('notation');
+    if (!rollOpen) {
+        clearTimeout(timelineTimeout);
+        renderTimeline();
+    }
+    rollOpen = !rollOpen;
+    textarea.style.display = rollOpen ? 'none' : '';
+    document.getElementById('roll').classList.toggle('visible', rollOpen);
+    document.getElementById('rollBtn').classList.toggle('active', rollOpen);
+    if (rollOpen) {
+        refreshRoll();
+        revealRollBeat(rollPlayBeat ?? playbackStartBeat);
+    }
+    else textarea.focus();
 }
 
 // Save
@@ -937,6 +1219,8 @@ async function loadExample(filepath) {
         const content = await response.text();
         document.getElementById('notation').value = content;
         saveNotation(content);
+        rollCentered = false;
+        document.getElementById('rollScroller').scrollLeft = 0;
         renderTimeline();
         closePanels();
     } catch (error) {
@@ -991,6 +1275,96 @@ document.getElementById('playBtn').addEventListener('click', play);
 
 document.getElementById('stopBtn').addEventListener('click', () => stop());
 
+document.getElementById('rollBtn').addEventListener('click', toggleRoll);
+
+const rollScroller = document.getElementById('rollScroller');
+
+rollScroller.addEventListener('scroll', scheduleRollDraw);
+
+new ResizeObserver(scheduleRollDraw).observe(rollScroller);
+
+rollScroller.addEventListener('wheel', (e) => {
+    if (e.altKey) {
+        e.preventDefault();
+        const delta = e.deltaY || e.deltaX;
+        const my = e.clientY - rollScroller.getBoundingClientRect().top - ROLL_HEAD;
+        const row = (my + rollScroller.scrollTop) / rollRowHeight;
+        rollRowHeight = Math.max(4, Math.min(40, rollRowHeight * Math.exp(-delta * 0.002)));
+        updateRollSize();
+        rollScroller.scrollTop = row * rollRowHeight - my;
+        drawRoll();
+        return;
+    }
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const mx = e.clientX - rollScroller.getBoundingClientRect().left;
+    const beat = (mx + rollScroller.scrollLeft) / rollBeatWidth;
+    rollBeatWidth = Math.max(8, Math.min(240, rollBeatWidth * Math.exp(-e.deltaY * 0.002)));
+    updateRollSize();
+    rollScroller.scrollLeft = beat * rollBeatWidth - mx;
+    drawRoll();
+}, { passive: false });
+
+let rollPinch = null;
+
+function rollTouchInfo(touches) {
+    const rect = rollScroller.getBoundingClientRect();
+    const [a, b] = touches;
+    return {
+        spanX: Math.abs(a.clientX - b.clientX),
+        spanY: Math.abs(a.clientY - b.clientY),
+        midX: (a.clientX + b.clientX) / 2 - rect.left,
+        midY: (a.clientY + b.clientY) / 2 - rect.top - ROLL_HEAD,
+    };
+}
+
+rollScroller.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2) return;
+    const t = rollTouchInfo(e.touches);
+    rollPinch = {
+        ...t,
+        beatWidth: rollBeatWidth,
+        rowHeight: rollRowHeight,
+        beat: (t.midX + rollScroller.scrollLeft) / rollBeatWidth,
+        row: (t.midY + rollScroller.scrollTop) / rollRowHeight,
+    };
+}, { passive: true });
+
+rollScroller.addEventListener('touchmove', (e) => {
+    if (!rollPinch || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const t = rollTouchInfo(e.touches);
+    // Only zoom an axis when the fingers started far enough apart on it, so a
+    // mostly-horizontal pinch doesn't jitter the row height (and vice versa)
+    if (rollPinch.spanX > 40) {
+        rollBeatWidth = Math.max(8, Math.min(240, rollPinch.beatWidth * t.spanX / rollPinch.spanX));
+    }
+    if (rollPinch.spanY > 40) {
+        rollRowHeight = Math.max(4, Math.min(40, rollPinch.rowHeight * t.spanY / rollPinch.spanY));
+    }
+    updateRollSize();
+    rollScroller.scrollLeft = rollPinch.beat * rollBeatWidth - t.midX;
+    rollScroller.scrollTop = rollPinch.row * rollRowHeight - t.midY;
+    drawRoll();
+}, { passive: false });
+
+const endRollPinch = (e) => {
+    if (e.touches.length < 2) rollPinch = null;
+};
+rollScroller.addEventListener('touchend', endRollPinch);
+rollScroller.addEventListener('touchcancel', endRollPinch);
+
+// Stop Safari from zooming the whole page when pinching the roll
+rollScroller.addEventListener('gesturestart', (e) => e.preventDefault());
+rollScroller.addEventListener('gesturechange', (e) => e.preventDefault());
+
+rollScroller.addEventListener('click', (e) => {
+    if (isPlaying || totalBeats === 0) return;
+    const x = e.clientX - rollScroller.getBoundingClientRect().left + rollScroller.scrollLeft;
+    playbackStartBeat = Math.max(0, Math.min(totalBeats, Math.round(x / rollBeatWidth)));
+    updateRuler();
+});
+
 document.getElementById('saveBtn').addEventListener('click', () => {
     togglePanel('savePanel');
 });
@@ -1036,6 +1410,11 @@ document.addEventListener('keydown', (e) => {
     if (modifier && e.key === 'g') {
         e.preventDefault();
         togglePanel('guidePanel');
+        return;
+    }
+    if (modifier && !e.shiftKey && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        toggleRoll();
         return;
     }
     if (modifier && e.key === 'e') {
