@@ -317,7 +317,7 @@ button.active {
 
 .roll-legend {
   position: absolute;
-  top: 28px;
+  top: 8px;
   right: 24px;
   display: flex;
   flex-direction: column;

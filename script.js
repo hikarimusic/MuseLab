@@ -162,17 +162,24 @@ function buildEvents(track, start, slots, key) {
     while (track.pedals.length && track.pedals.at(-1)[1] > start) {
         track.pedals.pop();
     }
+    const bars = [];
     slots.forEach(slot => {
+        if (slot.barBefore) bars.push(time);
         if (!/^\d*\.?\d+$/.test(slot.duration)) {
             showError(`Invalid duration "${slot.duration}" at beat ${time}`);
             return;
         }
         const duration = parseFloat(slot.duration);
         let pitches = slot.pitches;
+        let positions = null;
+        // Where this slot was written in the text (for jumping back from the roll)
+        const srcPos = slot.pos?.pitches ?? slot.pos?.duration ?? slot.pos?.lyric ?? null;
+        let tokenPos = slot.pos?.pitches ?? null;
         if (pitches.startsWith('[')) {
             if (pedalStart !== null) track.pedals.push([pedalStart, time]);
             pedalStart = time;
             pitches = pitches.slice(1) || '.';
+            if (tokenPos !== null) tokenPos++;
         }
         if (pitches.endsWith(']')) {
             if (pedalStart !== null) track.pedals.push([pedalStart, time + duration]);
@@ -185,6 +192,7 @@ function buildEvents(track, start, slots, key) {
         }
         else if (pitches === '=') {
             pitches = lastPitches;
+            positions = lastPitches?.map(() => srcPos);
         }
         else if (pitches === '.') {
             pitches = null;
@@ -192,7 +200,15 @@ function buildEvents(track, start, slots, key) {
         else {
             let prev = null;
             const tied = [];
-            pitches = pitches.split('-').map((n, i) => {
+            const parts = pitches.split('-');
+            let partStart = tokenPos;
+            const partPos = parts.map(n => {
+                if (partStart === null) return srcPos;
+                const p = partStart;
+                partStart += n.length + 1;
+                return p;
+            });
+            pitches = parts.map((n, i) => {
                 if (n[0] === '(' && n.at(-1) === ')') {
                     n = n.slice(1, -1);
                     tied.push(i);
@@ -216,24 +232,37 @@ function buildEvents(track, start, slots, key) {
                 showError(`Invalid pitch "${slot.pitches}" at beat ${time}`);
                 pitches = null;
             }
-            else pitches = pitches.filter((p, i) => {
-                const held = tied.includes(i) && track.events.findLast(e => 
-                    e.time >= start && e.pitches.includes(p) && Math.abs(e.time + e.duration - time) < 1e-9);
-                if (!held) return true;
-                held.pitches = held.pitches.filter(q => q !== p);
-                track.events.push({time: held.time, duration: held.duration + duration, pitches: [p], lyric: null});
-                return false;
-            });
+            else {
+                const kept = [], keptPos = [];
+                pitches.forEach((p, i) => {
+                    const held = tied.includes(i) && track.events.findLast(e =>
+                        e.time >= start && e.pitches.includes(p) && Math.abs(e.time + e.duration - time) < 1e-9);
+                    if (!held) {
+                        kept.push(p);
+                        keptPos.push(partPos[i]);
+                        return;
+                    }
+                    const j = held.pitches.indexOf(p);
+                    const heldPos = held.positions?.[j] ?? null;
+                    held.pitches = held.pitches.filter((q, k) => k !== j);
+                    held.positions = held.positions?.filter((q, k) => k !== j);
+                    track.events.push({time: held.time, duration: held.duration + duration, pitches: [p], positions: [heldPos], lyric: null});
+                });
+                pitches = kept;
+                positions = keptPos;
+            }
         }
         const lyric = slot.lyric === '.' ? null : slot.lyric;
         if (duration > 0 && pitches?.length) {
-            const event = {time, duration, pitches, lyric};
+            const event = {time, duration, pitches, positions, lyric};
             track.events.push(event);
             lastEvent = event;
             lastPitches = pitches;
         }
         time += duration;
     });
+    if (slots.barEnd) bars.push(time);
+    slots.bars = bars;
     if (pedalStart !== null) track.pedals.push([pedalStart, time]);
 }
 
@@ -249,11 +278,16 @@ function pedalDuration(track, event, pitch) {
 
 function parseNotation(text) {
     text = applyBeautify(text);
-    const lines = text.split('\n').filter(l => l.trim() && !l.trim().startsWith('//'));
+    const lines = [];
+    let lineOffset = 0;
+    text.split('\n').forEach(l => {
+        if (l.trim() && !l.trim().startsWith('//')) lines.push({line: l, linePos: lineOffset});
+        lineOffset += l.length + 1;
+    });
     const sections = {};
     let currentSection = null, currentTrack = null, currentStart = null, currentSlots = null;
     let lastLength = '32', lastTempo = '120', lastKey = 'c4';
-    for (const line of lines) {
+    for (const {line, linePos} of lines) {
         if (!line.startsWith('-') && !line.includes('.')) {
             const [name, lengthStr, tempoStr, keyStr] = line.split(/[\s:]+/).filter(p => p);
             if (lengthStr !== undefined && !/^[1-9]\d*$/.test(lengthStr)) {
@@ -298,7 +332,7 @@ function parseNotation(text) {
             const gain = parseFloat(gainStr ?? 1);
             const pan  = parseFloat(panStr ?? 0);
             const solo = /s$/i.test(gainStr ?? '');
-            sections[currentSection].tracks[name] = {inst, isPerc, gain, pan, solo, events: [], pedals: []};
+            sections[currentSection].tracks[name] = {inst, isPerc, gain, pan, solo, events: [], pedals: [], blocks: []};
         } 
         else if (!line.startsWith('-')) {
             const [trackPath, startStr] = line.split(/[\s:]+/).filter(t => t);
@@ -321,7 +355,8 @@ function parseNotation(text) {
             currentSlots = [];
         } 
         else {
-            const tokens = line.substring(1).split(/[\s|]+/).filter(t => t);
+            const tokenMatches = [...line.substring(1).matchAll(/[^\s|]+/g)];
+            const tokens = tokenMatches.map(m => m[0]);
             if (tokens.length === 0) continue;
             const section = sections[currentSection];
             const track = section.tracks[currentTrack];
@@ -340,10 +375,18 @@ function parseNotation(text) {
                 const duration = '1';
                 const pitches = track.isPerc ? 'b' : 'c4';
                 const lyric = null;
-                currentSlots = tokens.map(() => ({ duration, pitches, lyric}));
+                currentSlots = tokens.map(() => ({ duration, pitches, lyric, pos: {}}));
+                track.blocks.push(currentSlots);
+            }
+            // Remember where "|" was written: before slot k, or after the last slot
+            for (const bar of line.substring(1).matchAll(/\|/g)) {
+                const k = tokenMatches.filter(m => m.index < bar.index).length;
+                if (k < currentSlots.length) currentSlots[k].barBefore = true;
+                else if (k === currentSlots.length) currentSlots.barEnd = true;
             }
             tokens.slice(0, currentSlots.length).forEach((t, i) => {
                 currentSlots[i][field] = t;
+                currentSlots[i].pos[field] = linePos + 1 + tokenMatches[i].index;
             });
             buildEvents(track, currentStart, currentSlots, section.key);
         }
@@ -593,8 +636,6 @@ function stop(autoStop = false) {
 // Piano Roll
 
 let rollRowHeight = 14;
-const ROLL_HEAD = 20;
-const ROLL_MEASURE = 4;
 const ROLL_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif";
 const ROLL_COLORS = ['#4ec9b0', '#569cd6', '#ce9178', '#dcdcaa', '#c586c0', '#9cdcfe', '#f48771', '#b5cea8', '#d7ba7d', '#6a9fb5'];
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -625,6 +666,7 @@ function buildRollData(sections) {
     const notes = [];
     const bounds = [];
     const tracks = new Map();
+    const bars = new Set();
     let offset = 0;
     let endBeat = 0;
     Object.entries(sections).forEach(([secName, section]) => {
@@ -638,30 +680,31 @@ function buildRollData(sections) {
                 tracks.set(trkName, {color: ROLL_COLORS[tracks.size % ROLL_COLORS.length], muted: true, shown: false});
             }
             const info = tracks.get(trkName);
+            track.blocks.forEach(block => block.bars?.forEach(b => bars.add(Math.round((offset + b) * 1e6) / 1e6)));
             // When a section has a soloed track, hide every other track in it
             if (hasSolo && !track.solo) return;
             info.shown = true;
             const muted = track.gain === 0;
             if (!muted) info.muted = false;
-            track.events.forEach(e => e.pitches.forEach(p => {
+            track.events.forEach(e => e.pitches.forEach((p, j) => {
                 const pitch = track.isPerc ? p : p - shift;
                 if (pitch < 0 || pitch > 127) return;
                 const start = offset + e.time;
                 endBeat = Math.max(endBeat, start + e.duration);
-                notes.push({start, duration: e.duration, pitch, color: info.color, muted,
+                notes.push({start, duration: e.duration, pitch, color: info.color, muted, pos: e.positions?.[j] ?? null,
                     isPerc: track.isPerc, label: noteLabel(pitch, track.isPerc)});
             }));
         });
         offset += section.length;
     });
-    return {notes, bounds, tracks, endBeat: Math.max(offset, endBeat)};
+    return {notes, bounds, tracks, bars: [...bars], endBeat: Math.max(offset, endBeat)};
 }
 
 function updateRollSize() {
     const spacer = document.getElementById('rollSpacer');
     const beats = rollData ? rollData.endBeat : 0;
     spacer.style.width = `${beats * rollBeatWidth + 40}px`;
-    spacer.style.height = `${ROLL_HEAD + 128 * rollRowHeight}px`;
+    spacer.style.height = `${128 * rollRowHeight}px`;
 }
 
 function updateRollLegend() {
@@ -694,7 +737,7 @@ function refreshRoll() {
         let lo = 127, hi = 0;
         pool.forEach(n => { lo = Math.min(lo, n.pitch); hi = Math.max(hi, n.pitch); });
         const mid = (lo + hi) / 2;
-        scroller.scrollTop = ROLL_HEAD + (127.5 - mid) * rollRowHeight - scroller.clientHeight / 2;
+        scroller.scrollTop = (127.5 - mid) * rollRowHeight - scroller.clientHeight / 2;
         rollCentered = true;
     }
     drawRoll();
@@ -734,7 +777,7 @@ function drawRoll() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const sx = scroller.scrollLeft, sy = scroller.scrollTop, bw = rollBeatWidth;
-    const rowY = p => ROLL_HEAD + (127 - p) * rollRowHeight - sy;
+    const rowY = p => (127 - p) * rollRowHeight - sy;
     const beatX = b => b * bw - sx;
     const bounds = rollData ? rollData.bounds : [];
 
@@ -749,20 +792,18 @@ function drawRoll() {
         ctx.fillRect(0, y + rollRowHeight - 1, w, 1);
     }
 
-    // Grid: thin beat lines, thick measure lines, accent line at section heads
+    // Grid: thin beat lines, thick lines where "|" is written, accent line at section heads
     const vLine = (x, color, width) => {
+        if (x < -width || x > w + width) return;
         ctx.fillStyle = color;
-        ctx.fillRect(Math.round(x - width / 2), ROLL_HEAD, width, h - ROLL_HEAD);
+        ctx.fillRect(Math.round(x - width / 2), 0, width, h);
     };
     bounds.forEach(sec => {
         const first = Math.max(1, Math.floor(sx / bw - sec.start));
         const last = Math.min(sec.length - 1, Math.ceil((sx + w) / bw - sec.start));
-        for (let i = first; i <= last; i++) {
-            const x = beatX(sec.start + i);
-            if (i % ROLL_MEASURE === 0) vLine(x, '#4c4c55', 2);
-            else vLine(x, '#36363c', 1);
-        }
+        for (let i = first; i <= last; i++) vLine(beatX(sec.start + i), '#36363c', 1);
     });
+    if (rollData) rollData.bars.forEach(b => vLine(beatX(b), '#4c4c55', 2));
     bounds.forEach(sec => vLine(beatX(sec.start), 'rgba(86, 156, 214, 0.7)', 2));
     if (bounds.length) {
         const end = bounds.at(-1);
@@ -781,7 +822,7 @@ function drawRoll() {
             const nw = Math.max(3, n.duration * bw - 1);
             if (x + nw < 0 || x > w) return;
             const y = rowY(n.pitch);
-            if (y + rollRowHeight < ROLL_HEAD || y > h) return;
+            if (y + rollRowHeight < 0 || y > h) return;
             ctx.globalAlpha = n.muted ? 0.3 : 1;
             ctx.fillStyle = n.color;
             ctx.beginPath();
@@ -804,39 +845,6 @@ function drawRoll() {
         ctx.globalAlpha = 1;
     }
 
-    // Header: section names (stick to the left edge while scrolled) and measure numbers
-    ctx.fillStyle = '#252526';
-    ctx.fillRect(0, 0, w, ROLL_HEAD);
-    ctx.fillStyle = '#3e3e42';
-    ctx.fillRect(0, ROLL_HEAD - 1, w, 1);
-    ctx.textBaseline = 'middle';
-    bounds.forEach(sec => {
-        const sx0 = beatX(sec.start), sx1 = beatX(sec.start + sec.length);
-        if (sx1 < 0 || sx0 > w) return;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(sx0, 0, sx1 - sx0, ROLL_HEAD);
-        ctx.clip();
-        ctx.font = `600 11px ${ROLL_FONT}`;
-        const nameW = ctx.measureText(sec.name).width;
-        const nameX = Math.min(Math.max(sx0, 0), sx1 - nameW - 8) + 4;
-        ctx.fillStyle = '#569cd6';
-        ctx.fillText(sec.name, nameX, ROLL_HEAD / 2);
-        ctx.font = `10px ${ROLL_FONT}`;
-        for (let i = 0; i < sec.length; i += ROLL_MEASURE) {
-            const x = beatX(sec.start + i);
-            if (x > w || x + ROLL_MEASURE * bw < 0) continue;
-            ctx.fillStyle = i === 0 ? 'rgba(86, 156, 214, 0.7)' : '#4c4c55';
-            ctx.fillRect(Math.round(x) - 1, ROLL_HEAD - 7, 2, 7);
-            if (i === 0 || ROLL_MEASURE * bw < 24) continue;
-            const label = String(i / ROLL_MEASURE + 1);
-            if (x + 4 < nameX + nameW + 6 && x + 4 + ctx.measureText(label).width > nameX - 2) continue;
-            ctx.fillStyle = '#808080';
-            ctx.fillText(label, x + 4, ROLL_HEAD / 2);
-        }
-        ctx.restore();
-    });
-
     // Playhead (current position while playing, start position otherwise)
     const px = Math.round(beatX(rollPlayBeat ?? playbackStartBeat));
     if (px >= -2 && px <= w + 2) {
@@ -852,6 +860,7 @@ function toggleRoll() {
     const textarea = document.getElementById('notation');
     if (!rollOpen) {
         clearTimeout(timelineTimeout);
+        skipBeautify = false;
         renderTimeline();
     }
     rollOpen = !rollOpen;
@@ -1293,7 +1302,7 @@ rollScroller.addEventListener('wheel', (e) => {
     if (e.altKey) {
         e.preventDefault();
         const delta = e.deltaY || e.deltaX;
-        const my = e.clientY - rollScroller.getBoundingClientRect().top - ROLL_HEAD;
+        const my = e.clientY - rollScroller.getBoundingClientRect().top;
         const row = (my + rollScroller.scrollTop) / rollRowHeight;
         rollRowHeight = Math.max(4, Math.min(40, rollRowHeight * Math.exp(-delta * 0.002)));
         updateRollSize();
@@ -1320,7 +1329,7 @@ function rollTouchInfo(touches) {
         spanX: Math.abs(a.clientX - b.clientX),
         spanY: Math.abs(a.clientY - b.clientY),
         midX: (a.clientX + b.clientX) / 2 - rect.left,
-        midY: (a.clientY + b.clientY) / 2 - rect.top - ROLL_HEAD,
+        midY: (a.clientY + b.clientY) / 2 - rect.top,
     };
 }
 
@@ -1364,7 +1373,40 @@ rollScroller.addEventListener('touchcancel', endRollPinch);
 rollScroller.addEventListener('gesturestart', (e) => e.preventDefault());
 rollScroller.addEventListener('gesturechange', (e) => e.preventDefault());
 
+function rollNoteAt(clientX, clientY) {
+    if (!rollData) return null;
+    const rect = rollScroller.getBoundingClientRect();
+    const y = clientY - rect.top;
+    const x = clientX - rect.left + rollScroller.scrollLeft;
+    const pitch = 127 - Math.floor((y + rollScroller.scrollTop) / rollRowHeight);
+    const slop = 3;
+    // Search backwards so the note drawn on top wins
+    for (let i = rollData.notes.length - 1; i >= 0; i--) {
+        const n = rollData.notes[i];
+        if (n.pitch !== pitch) continue;
+        const x0 = n.start * rollBeatWidth;
+        const x1 = x0 + Math.max(3, n.duration * rollBeatWidth - 1);
+        if (x >= x0 - slop && x <= x1 + slop) return n;
+    }
+    return null;
+}
+
+function jumpToNotation(pos) {
+    toggleRoll();
+    const el = document.getElementById('notation');
+    pos = Math.max(0, Math.min(pos, el.value.length));
+    // Blur then focus so the browser scrolls the caret into view
+    el.blur();
+    el.setSelectionRange(pos, pos);
+    el.focus();
+}
+
 rollScroller.addEventListener('click', (e) => {
+    const note = rollNoteAt(e.clientX, e.clientY);
+    if (note && note.pos !== null) {
+        jumpToNotation(note.pos);
+        return;
+    }
     if (isPlaying || totalBeats === 0) return;
     const x = e.clientX - rollScroller.getBoundingClientRect().left + rollScroller.scrollLeft;
     playbackStartBeat = Math.max(0, Math.min(totalBeats, Math.round(x / rollBeatWidth)));
