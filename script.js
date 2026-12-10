@@ -631,11 +631,16 @@ function buildRollData(sections) {
         bounds.push({name: secName, start: offset, length: section.length});
         // Undo the section key so notes sit at the pitch written in the notation
         const shift = section.key - 60;
+        const hasSolo = Object.values(section.tracks).some(t => t.solo);
         Object.entries(section.tracks).forEach(([trkName, track]) => {
+            // Register every track first so its colour stays the same when soloing
             if (!tracks.has(trkName)) {
-                tracks.set(trkName, {color: ROLL_COLORS[tracks.size % ROLL_COLORS.length], muted: true});
+                tracks.set(trkName, {color: ROLL_COLORS[tracks.size % ROLL_COLORS.length], muted: true, shown: false});
             }
             const info = tracks.get(trkName);
+            // When a section has a soloed track, hide every other track in it
+            if (hasSolo && !track.solo) return;
+            info.shown = true;
             const muted = track.gain === 0;
             if (!muted) info.muted = false;
             track.events.forEach(e => e.pitches.forEach(p => {
@@ -664,6 +669,7 @@ function updateRollLegend() {
     legend.innerHTML = '';
     if (!rollData || rollData.tracks.size < 2) return;
     rollData.tracks.forEach((info, name) => {
+        if (!info.shown) return;
         const item = document.createElement('div');
         item.className = 'roll-legend-item' + (info.muted ? ' muted' : '');
         const swatch = document.createElement('div');
@@ -1412,7 +1418,7 @@ document.addEventListener('keydown', (e) => {
         togglePanel('guidePanel');
         return;
     }
-    if (modifier && !e.shiftKey && e.key.toLowerCase() === 'r') {
+    if (modifier && (e.key === "'" || e.code === 'Quote')) {
         e.preventDefault();
         toggleRoll();
         return;
