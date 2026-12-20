@@ -12,6 +12,16 @@ let playbackAnimationId = null;
 let endTimeout = null;
 let timelineTimeout = null;
 let skipBeautify = false;
+let lastSections = {};
+let rollOpen = false;
+let rollData = null;
+let rollBeatWidth = 40;
+let rollRowHeight = 14;
+let rollCentered = false;
+let rollPlayBeat = null;
+let rollFrame = null;
+let rollPinch = null;
+let percLabels = null;
 
 // Utility
 
@@ -153,6 +163,7 @@ function buildEvents(track, start, slots, key) {
     let time = start;
     let lastEvent = null;
     let lastPitches = null;
+    let lastNames = null;
     let lastOctave = '4';
     let pedalStart = null;
     const overlaps = e => e.time + e.duration > start;
@@ -172,7 +183,7 @@ function buildEvents(track, start, slots, key) {
         const duration = parseFloat(slot.duration);
         let pitches = slot.pitches;
         let positions = null;
-        // Where this slot was written in the text (for jumping back from the roll)
+        let names = null;
         const srcPos = slot.pos?.pitches ?? slot.pos?.duration ?? slot.pos?.lyric ?? null;
         let tokenPos = slot.pos?.pitches ?? null;
         if (pitches.startsWith('[')) {
@@ -193,6 +204,7 @@ function buildEvents(track, start, slots, key) {
         else if (pitches === '=') {
             pitches = lastPitches;
             positions = lastPitches?.map(() => srcPos);
+            names = lastNames;
         }
         else if (pitches === '.') {
             pitches = null;
@@ -201,6 +213,7 @@ function buildEvents(track, start, slots, key) {
             let prev = null;
             const tied = [];
             const parts = pitches.split('-');
+            const spellings = parts.map(n => n.replace(/[()\d]/g, '').toLowerCase());
             let partStart = tokenPos;
             const partPos = parts.map(n => {
                 if (partStart === null) return srcPos;
@@ -233,31 +246,34 @@ function buildEvents(track, start, slots, key) {
                 pitches = null;
             }
             else {
-                const kept = [], keptPos = [];
-                pitches.forEach((p, i) => {
+                positions = [];
+                names = [];
+                pitches = pitches.filter((p, i) => {
                     const held = tied.includes(i) && track.events.findLast(e =>
                         e.time >= start && e.pitches.includes(p) && Math.abs(e.time + e.duration - time) < 1e-9);
                     if (!held) {
-                        kept.push(p);
-                        keptPos.push(partPos[i]);
-                        return;
+                        positions.push(partPos[i]);
+                        names.push(spellings[i]);
+                        return true;
                     }
                     const j = held.pitches.indexOf(p);
                     const heldPos = held.positions?.[j] ?? null;
+                    const heldName = held.names?.[j] ?? null;
                     held.pitches = held.pitches.filter((q, k) => k !== j);
                     held.positions = held.positions?.filter((q, k) => k !== j);
-                    track.events.push({time: held.time, duration: held.duration + duration, pitches: [p], positions: [heldPos], lyric: null});
+                    held.names = held.names?.filter((q, k) => k !== j);
+                    track.events.push({time: held.time, duration: held.duration + duration, pitches: [p], positions: [heldPos], names: [heldName], lyric: null});
+                    return false;
                 });
-                pitches = kept;
-                positions = keptPos;
             }
         }
         const lyric = slot.lyric === '.' ? null : slot.lyric;
         if (duration > 0 && pitches?.length) {
-            const event = {time, duration, pitches, positions, lyric};
+            const event = {time, duration, pitches, positions, names, lyric};
             track.events.push(event);
             lastEvent = event;
             lastPitches = pitches;
+            lastNames = names;
         }
         time += duration;
     });
@@ -378,12 +394,11 @@ function parseNotation(text) {
                 currentSlots = tokens.map(() => ({ duration, pitches, lyric, pos: {}}));
                 track.blocks.push(currentSlots);
             }
-            // Remember where "|" was written: before slot k, or after the last slot
-            for (const bar of line.substring(1).matchAll(/\|/g)) {
+            [...line.substring(1).matchAll(/\|/g)].forEach(bar => {
                 const k = tokenMatches.filter(m => m.index < bar.index).length;
                 if (k < currentSlots.length) currentSlots[k].barBefore = true;
                 else if (k === currentSlots.length) currentSlots.barEnd = true;
-            }
+            });
             tokens.slice(0, currentSlots.length).forEach((t, i) => {
                 currentSlots[i][field] = t;
                 currentSlots[i].pos[field] = linePos + 1 + tokenMatches[i].index;
@@ -503,10 +518,8 @@ function animateRuler() {
     const percentage = (currentBeat / totalBeats) * 100;
     ruler.style.left = `${percentage}%`;
     rollPlayBeat = currentBeat;
-    if (rollOpen) {
-        revealRollBeat(currentBeat);
-        drawRoll();
-    }
+    revealRollBeat(currentBeat);
+    drawRoll();
     playbackAnimationId = requestAnimationFrame(animateRuler);
 }
 
@@ -635,21 +648,8 @@ function stop(autoStop = false) {
 
 // Piano Roll
 
-let rollRowHeight = 14;
-const ROLL_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif";
-const ROLL_COLORS = ['#4ec9b0', '#569cd6', '#ce9178', '#dcdcaa', '#c586c0', '#9cdcfe', '#f48771', '#b5cea8', '#d7ba7d', '#6a9fb5'];
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
-let rollOpen = false;
-let rollData = null;
-let rollBeatWidth = 40;
-let rollCentered = false;
-let rollPlayBeat = null;
-let rollFrame = null;
-let percLabels = null;
-let lastSections = {};
-
-function noteLabel(pitch, isPerc) {
+function noteLabel(pitch, isPerc, name) {
+    const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     if (isPerc) {
         if (!percLabels) {
             percLabels = {};
@@ -659,10 +659,15 @@ function noteLabel(pitch, isPerc) {
         }
         return percLabels[pitch] ?? String(pitch);
     }
-    return NOTE_NAMES[pitch % 12] + (Math.floor(pitch / 12) - 1);
+    if (name in pitchMap) {
+        const spelled = name[0].toUpperCase() + name.slice(1).replace('s', '#').replace('f', 'b');
+        return spelled + ((pitch - pitchMap[name]) / 12 - 1);
+    }
+    return noteNames[pitch % 12] + (Math.floor(pitch / 12) - 1);
 }
 
 function buildRollData(sections) {
+    const colors = ['#4ec9b0', '#569cd6', '#ce9178', '#dcdcaa', '#c586c0', '#9cdcfe', '#f48771', '#b5cea8', '#d7ba7d', '#6a9fb5'];
     const notes = [];
     const bounds = [];
     const tracks = new Map();
@@ -671,17 +676,14 @@ function buildRollData(sections) {
     let endBeat = 0;
     Object.entries(sections).forEach(([secName, section]) => {
         bounds.push({name: secName, start: offset, length: section.length});
-        // Undo the section key so notes sit at the pitch written in the notation
         const shift = section.key - 60;
         const hasSolo = Object.values(section.tracks).some(t => t.solo);
         Object.entries(section.tracks).forEach(([trkName, track]) => {
-            // Register every track first so its colour stays the same when soloing
             if (!tracks.has(trkName)) {
-                tracks.set(trkName, {color: ROLL_COLORS[tracks.size % ROLL_COLORS.length], muted: true, shown: false});
+                tracks.set(trkName, {color: colors[tracks.size % colors.length], muted: true, shown: false});
             }
             const info = tracks.get(trkName);
             track.blocks.forEach(block => block.bars?.forEach(b => bars.add(Math.round((offset + b) * 1e6) / 1e6)));
-            // When a section has a soloed track, hide every other track in it
             if (hasSolo && !track.solo) return;
             info.shown = true;
             const muted = track.gain === 0;
@@ -691,8 +693,9 @@ function buildRollData(sections) {
                 if (pitch < 0 || pitch > 127) return;
                 const start = offset + e.time;
                 endBeat = Math.max(endBeat, start + e.duration);
-                notes.push({start, duration: e.duration, pitch, color: info.color, muted, pos: e.positions?.[j] ?? null,
-                    isPerc: track.isPerc, label: noteLabel(pitch, track.isPerc)});
+                const pos = e.positions?.[j] ?? null;
+                const label = noteLabel(pitch, track.isPerc, e.names?.[j] ?? '');
+                notes.push({start, duration: e.duration, pitch, color: info.color, muted, pos, isPerc: track.isPerc, label});
             }));
         });
         offset += section.length;
@@ -718,9 +721,10 @@ function updateRollLegend() {
         const swatch = document.createElement('div');
         swatch.className = 'roll-legend-swatch';
         swatch.style.background = info.color;
+        item.appendChild(swatch);
         const label = document.createElement('span');
         label.textContent = name;
-        item.append(swatch, label);
+        item.appendChild(label);
         legend.appendChild(item);
     });
 }
@@ -735,9 +739,11 @@ function refreshRoll() {
         const melodic = rollData.notes.filter(n => !n.isPerc);
         const pool = melodic.length ? melodic : rollData.notes;
         let lo = 127, hi = 0;
-        pool.forEach(n => { lo = Math.min(lo, n.pitch); hi = Math.max(hi, n.pitch); });
-        const mid = (lo + hi) / 2;
-        scroller.scrollTop = (127.5 - mid) * rollRowHeight - scroller.clientHeight / 2;
+        pool.forEach(n => {
+            lo = Math.min(lo, n.pitch);
+            hi = Math.max(hi, n.pitch);
+        });
+        scroller.scrollTop = (127.5 - (lo + hi) / 2) * rollRowHeight - scroller.clientHeight / 2;
         rollCentered = true;
     }
     drawRoll();
@@ -765,6 +771,8 @@ function drawRoll() {
     if (!rollOpen) return;
     const scroller = document.getElementById('rollScroller');
     const canvas = document.getElementById('rollCanvas');
+    const blackKeys = [1, 3, 6, 8, 10];
+    const font = '-apple-system, BlinkMacSystemFont, \'Segoe UI\', \'Roboto\', sans-serif';
     const w = scroller.clientWidth, h = scroller.clientHeight;
     const dpr = window.devicePixelRatio || 1;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -776,23 +784,19 @@ function drawRoll() {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const sx = scroller.scrollLeft, sy = scroller.scrollTop, bw = rollBeatWidth;
-    const rowY = p => (127 - p) * rollRowHeight - sy;
+    const sx = scroller.scrollLeft, sy = scroller.scrollTop, bw = rollBeatWidth, rh = rollRowHeight;
+    const rowY = p => (127 - p) * rh - sy;
     const beatX = b => b * bw - sx;
     const bounds = rollData ? rollData.bounds : [];
-
-    // Key rows: black keys darker, white keys lighter; stronger line at each B/C boundary
-    const pHi = Math.min(127, 127 - Math.floor(sy / rollRowHeight));
-    const pLo = Math.max(0, 127 - Math.ceil((sy + h) / rollRowHeight));
+    const pHi = Math.min(127, 127 - Math.floor(sy / rh));
+    const pLo = Math.max(0, 127 - Math.ceil((sy + h) / rh));
     for (let p = pLo; p <= pHi; p++) {
         const y = rowY(p);
-        ctx.fillStyle = BLACK_KEYS.has(p % 12) ? '#232326' : '#2c2c30';
-        ctx.fillRect(0, y, w, rollRowHeight);
+        ctx.fillStyle = blackKeys.includes(p % 12) ? '#232326' : '#2c2c30';
+        ctx.fillRect(0, y, w, rh);
         ctx.fillStyle = p % 12 === 0 ? '#3e3e45' : '#1d1d20';
-        ctx.fillRect(0, y + rollRowHeight - 1, w, 1);
+        ctx.fillRect(0, y + rh - 1, w, 1);
     }
-
-    // Grid: thin beat lines, thick lines where "|" is written, accent line at section heads
     const vLine = (x, color, width) => {
         if (x < -width || x > w + width) return;
         ctx.fillStyle = color;
@@ -809,43 +813,38 @@ function drawRoll() {
         const end = bounds.at(-1);
         vLine(beatX(end.start + end.length), 'rgba(86, 156, 214, 0.7)', 2);
     }
-
-    // Notes
     if (rollData) {
+        const fontSize = Math.max(8, Math.min(13, Math.round(rh * 0.7)));
+        const pad = rh >= 8 ? 1.5 : 0.5;
         ctx.textBaseline = 'middle';
-        const fontSize = Math.max(8, Math.min(13, Math.round(rollRowHeight * 0.7)));
-        const showLabels = rollRowHeight >= 10;
-        ctx.font = `600 ${fontSize}px ${ROLL_FONT}`;
+        ctx.font = `600 ${fontSize}px ${font}`;
         ctx.lineWidth = 1;
         rollData.notes.forEach(n => {
             const x = beatX(n.start);
+            const y = rowY(n.pitch);
             const nw = Math.max(3, n.duration * bw - 1);
             if (x + nw < 0 || x > w) return;
-            const y = rowY(n.pitch);
-            if (y + rollRowHeight < 0 || y > h) return;
+            if (y + rh < 0 || y > h) return;
             ctx.globalAlpha = n.muted ? 0.3 : 1;
             ctx.fillStyle = n.color;
             ctx.beginPath();
-            const pad = rollRowHeight >= 8 ? 1.5 : 0.5;
-            if (ctx.roundRect) ctx.roundRect(x + 0.5, y + pad, nw, rollRowHeight - 2 * pad, 2);
-            else ctx.rect(x + 0.5, y + pad, nw, rollRowHeight - 2 * pad);
+            if (ctx.roundRect) ctx.roundRect(x + 0.5, y + pad, nw, rh - 2 * pad, 2);
+            else ctx.rect(x + 0.5, y + pad, nw, rh - 2 * pad);
             ctx.fill();
             ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
             ctx.stroke();
-            if (showLabels && nw >= 14) {
+            if (rh >= 10 && nw >= 14) {
                 ctx.save();
                 ctx.beginPath();
-                ctx.rect(x + 1, y, nw - 2, rollRowHeight);
+                ctx.rect(x + 1, y, nw - 2, rh);
                 ctx.clip();
                 ctx.fillStyle = '#1a1a1a';
-                ctx.fillText(n.label, x + 3, y + rollRowHeight / 2 + 0.5);
+                ctx.fillText(n.label, x + 3, y + rh / 2 + 0.5);
                 ctx.restore();
             }
         });
         ctx.globalAlpha = 1;
     }
-
-    // Playhead (current position while playing, start position otherwise)
     const px = Math.round(beatX(rollPlayBeat ?? playbackStartBeat));
     if (px >= -2 && px <= w + 2) {
         ctx.fillStyle = '#4ec9b0';
@@ -874,7 +873,67 @@ function toggleRoll() {
     else textarea.focus();
 }
 
+function rollNoteAt(clientX, clientY) {
+    if (!rollData) return null;
+    const scroller = document.getElementById('rollScroller');
+    const rect = scroller.getBoundingClientRect();
+    const x = clientX - rect.left + scroller.scrollLeft;
+    const pitch = 127 - Math.floor((clientY - rect.top + scroller.scrollTop) / rollRowHeight);
+    const slop = 3;
+    return rollData.notes.findLast(n => {
+        if (n.pitch !== pitch) return false;
+        const x0 = n.start * rollBeatWidth;
+        const x1 = x0 + Math.max(3, n.duration * rollBeatWidth - 1);
+        return x >= x0 - slop && x <= x1 + slop;
+    }) ?? null;
+}
+
+function jumpToNotation(pos) {
+    toggleRoll();
+    const el = document.getElementById('notation');
+    pos = Math.max(0, Math.min(pos, el.value.length));
+    el.blur();
+    el.setSelectionRange(pos, pos);
+    el.focus();
+}
+
+function handleRollClick(e) {
+    const note = rollNoteAt(e.clientX, e.clientY);
+    if (note && note.pos !== null) {
+        jumpToNotation(note.pos);
+        return;
+    }
+    if (isPlaying || totalBeats === 0) return;
+    const scroller = document.getElementById('rollScroller');
+    const x = e.clientX - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    playbackStartBeat = Math.max(0, Math.min(totalBeats, Math.round(x / rollBeatWidth)));
+    updateRuler();
+}
+
+function rollTouchInfo(touches) {
+    const rect = document.getElementById('rollScroller').getBoundingClientRect();
+    const [a, b] = touches;
+    return {
+        spanX: Math.abs(a.clientX - b.clientX),
+        spanY: Math.abs(a.clientY - b.clientY),
+        midX: (a.clientX + b.clientX) / 2 - rect.left,
+        midY: (a.clientY + b.clientY) / 2 - rect.top,
+    };
+}
+
+function endRollPinch(e) {
+    if (e.touches.length < 2) rollPinch = null;
+}
+
 // Save
+
+function soloSections(sections) {
+    Object.values(sections).forEach(sec => {
+        if (!Object.values(sec.tracks).some(t => t.solo)) return;
+        Object.keys(sec.tracks).forEach(k => { if (!sec.tracks[k].solo) delete sec.tracks[k]; });
+    });
+    return sections;
+}
 
 function writeLen(value, bytes) {
     const out = [];
@@ -902,7 +961,7 @@ function encodeTrack(events) {
 
 function buildMidi() {
     const notation = document.getElementById('notation').value;
-    const sections = parseNotation(notation);
+    const sections = soloSections(parseNotation(notation));
     if (Object.keys(sections).length === 0) {
         showError('No sections found');
         return;
@@ -1053,7 +1112,7 @@ async function loadPlayer(ctx, players, programNumber, panValue = 0, isPerc = fa
 
 async function buildAudio() {
     const notation = document.getElementById('notation').value;
-    const sections = parseNotation(notation);
+    const sections = soloSections(parseNotation(notation));
     if (Object.keys(sections).length === 0) {
         showError('No sections found');
         return;
@@ -1292,65 +1351,51 @@ document.getElementById('stopBtn').addEventListener('click', () => stop());
 
 document.getElementById('rollBtn').addEventListener('click', toggleRoll);
 
-const rollScroller = document.getElementById('rollScroller');
+document.getElementById('rollScroller').addEventListener('scroll', scheduleRollDraw);
 
-rollScroller.addEventListener('scroll', scheduleRollDraw);
+new ResizeObserver(scheduleRollDraw).observe(document.getElementById('rollScroller'));
 
-new ResizeObserver(scheduleRollDraw).observe(rollScroller);
-
-rollScroller.addEventListener('wheel', (e) => {
+document.getElementById('rollScroller').addEventListener('wheel', (e) => {
+    const scroller = document.getElementById('rollScroller');
     if (e.altKey) {
         e.preventDefault();
         const delta = e.deltaY || e.deltaX;
-        const my = e.clientY - rollScroller.getBoundingClientRect().top;
-        const row = (my + rollScroller.scrollTop) / rollRowHeight;
+        const my = e.clientY - scroller.getBoundingClientRect().top;
+        const row = (my + scroller.scrollTop) / rollRowHeight;
         rollRowHeight = Math.max(4, Math.min(40, rollRowHeight * Math.exp(-delta * 0.002)));
         updateRollSize();
-        rollScroller.scrollTop = row * rollRowHeight - my;
+        scroller.scrollTop = row * rollRowHeight - my;
         drawRoll();
         return;
     }
     if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    const mx = e.clientX - rollScroller.getBoundingClientRect().left;
-    const beat = (mx + rollScroller.scrollLeft) / rollBeatWidth;
+    const mx = e.clientX - scroller.getBoundingClientRect().left;
+    const beat = (mx + scroller.scrollLeft) / rollBeatWidth;
     rollBeatWidth = Math.max(8, Math.min(240, rollBeatWidth * Math.exp(-e.deltaY * 0.002)));
     updateRollSize();
-    rollScroller.scrollLeft = beat * rollBeatWidth - mx;
+    scroller.scrollLeft = beat * rollBeatWidth - mx;
     drawRoll();
 }, { passive: false });
 
-let rollPinch = null;
-
-function rollTouchInfo(touches) {
-    const rect = rollScroller.getBoundingClientRect();
-    const [a, b] = touches;
-    return {
-        spanX: Math.abs(a.clientX - b.clientX),
-        spanY: Math.abs(a.clientY - b.clientY),
-        midX: (a.clientX + b.clientX) / 2 - rect.left,
-        midY: (a.clientY + b.clientY) / 2 - rect.top,
-    };
-}
-
-rollScroller.addEventListener('touchstart', (e) => {
+document.getElementById('rollScroller').addEventListener('touchstart', (e) => {
     if (e.touches.length !== 2) return;
+    const scroller = document.getElementById('rollScroller');
     const t = rollTouchInfo(e.touches);
     rollPinch = {
         ...t,
         beatWidth: rollBeatWidth,
         rowHeight: rollRowHeight,
-        beat: (t.midX + rollScroller.scrollLeft) / rollBeatWidth,
-        row: (t.midY + rollScroller.scrollTop) / rollRowHeight,
+        beat: (t.midX + scroller.scrollLeft) / rollBeatWidth,
+        row: (t.midY + scroller.scrollTop) / rollRowHeight,
     };
 }, { passive: true });
 
-rollScroller.addEventListener('touchmove', (e) => {
+document.getElementById('rollScroller').addEventListener('touchmove', (e) => {
     if (!rollPinch || e.touches.length !== 2) return;
     if (e.cancelable) e.preventDefault();
+    const scroller = document.getElementById('rollScroller');
     const t = rollTouchInfo(e.touches);
-    // Only zoom an axis when the fingers started far enough apart on it, so a
-    // mostly-horizontal pinch doesn't jitter the row height (and vice versa)
     if (rollPinch.spanX > 40) {
         rollBeatWidth = Math.max(8, Math.min(240, rollPinch.beatWidth * t.spanX / rollPinch.spanX));
     }
@@ -1358,60 +1403,20 @@ rollScroller.addEventListener('touchmove', (e) => {
         rollRowHeight = Math.max(4, Math.min(40, rollPinch.rowHeight * t.spanY / rollPinch.spanY));
     }
     updateRollSize();
-    rollScroller.scrollLeft = rollPinch.beat * rollBeatWidth - t.midX;
-    rollScroller.scrollTop = rollPinch.row * rollRowHeight - t.midY;
+    scroller.scrollLeft = rollPinch.beat * rollBeatWidth - t.midX;
+    scroller.scrollTop = rollPinch.row * rollRowHeight - t.midY;
     drawRoll();
 }, { passive: false });
 
-const endRollPinch = (e) => {
-    if (e.touches.length < 2) rollPinch = null;
-};
-rollScroller.addEventListener('touchend', endRollPinch);
-rollScroller.addEventListener('touchcancel', endRollPinch);
+document.getElementById('rollScroller').addEventListener('touchend', endRollPinch);
 
-// Stop Safari from zooming the whole page when pinching the roll
-rollScroller.addEventListener('gesturestart', (e) => e.preventDefault());
-rollScroller.addEventListener('gesturechange', (e) => e.preventDefault());
+document.getElementById('rollScroller').addEventListener('touchcancel', endRollPinch);
 
-function rollNoteAt(clientX, clientY) {
-    if (!rollData) return null;
-    const rect = rollScroller.getBoundingClientRect();
-    const y = clientY - rect.top;
-    const x = clientX - rect.left + rollScroller.scrollLeft;
-    const pitch = 127 - Math.floor((y + rollScroller.scrollTop) / rollRowHeight);
-    const slop = 3;
-    // Search backwards so the note drawn on top wins
-    for (let i = rollData.notes.length - 1; i >= 0; i--) {
-        const n = rollData.notes[i];
-        if (n.pitch !== pitch) continue;
-        const x0 = n.start * rollBeatWidth;
-        const x1 = x0 + Math.max(3, n.duration * rollBeatWidth - 1);
-        if (x >= x0 - slop && x <= x1 + slop) return n;
-    }
-    return null;
-}
+document.getElementById('rollScroller').addEventListener('gesturestart', (e) => e.preventDefault());
 
-function jumpToNotation(pos) {
-    toggleRoll();
-    const el = document.getElementById('notation');
-    pos = Math.max(0, Math.min(pos, el.value.length));
-    // Blur then focus so the browser scrolls the caret into view
-    el.blur();
-    el.setSelectionRange(pos, pos);
-    el.focus();
-}
+document.getElementById('rollScroller').addEventListener('gesturechange', (e) => e.preventDefault());
 
-rollScroller.addEventListener('click', (e) => {
-    const note = rollNoteAt(e.clientX, e.clientY);
-    if (note && note.pos !== null) {
-        jumpToNotation(note.pos);
-        return;
-    }
-    if (isPlaying || totalBeats === 0) return;
-    const x = e.clientX - rollScroller.getBoundingClientRect().left + rollScroller.scrollLeft;
-    playbackStartBeat = Math.max(0, Math.min(totalBeats, Math.round(x / rollBeatWidth)));
-    updateRuler();
-});
+document.getElementById('rollScroller').addEventListener('click', handleRollClick);
 
 document.getElementById('saveBtn').addEventListener('click', () => {
     togglePanel('savePanel');
@@ -1460,7 +1465,7 @@ document.addEventListener('keydown', (e) => {
         togglePanel('guidePanel');
         return;
     }
-    if (modifier && (e.key === "'" || e.code === 'Quote')) {
+    if (modifier && (e.key === '\'' || e.code === 'Quote')) {
         e.preventDefault();
         toggleRoll();
         return;
@@ -1485,33 +1490,7 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
-document.getElementById('notation').value = loadNotation() ?? `a1: 10 90 d4
-- main: flute 1
-- guitar: dguit .2
-- bass: ebassp .5
-- strings: strings1 .5
-- drum1: perc .5
-- drum2: perc .2
-
-a1.main: 0
-- | .25 .25 .25 .25 | .5 .5 .25 .5 .75 .5 .25 .25 .25 .25 | .5 .5 .25 .5 .75 1.5 |
-- |  f5   e   d   c |  g  g   g  a   g  .   f   e   d   c |  d  d   d  e   e   . |
-a1.guitar: 1
-- |          1 .5 .5          .5 1 .5 |          1 .5 .5         .5 1 .5 |
-- | a2-e-g-c-e  =  =  f2-c-f-a-c =  = | g2-d-g-b-d  =  = c3-e-g-c-e =  = |
-a1.bass: 1
-- |  1 1 1 1 | 1 1  1 1 |
-- | a1 = f = | g = c2 = |
-a1.strings: 1
-- |        2        2 |        2        2 |
-- | a2-a-c-e f2-f-a-c | g2-g-b-d c3-g-c-e |
-a1.drum1: 1
-- | 1 1 .5 .5 1 | 1 1 .5 .5 1 |
-- | b s  b  b s | b s  b  b s |
-a1.drum2: 1
-- |  1 .5 .5 .5 .5 .5 .5 | .5 .5 .5 .5 .5 .5 .5 .5 |
-- | c1  - ho  - ho  - ho |  - ho  - ho  - ho  - ho |
-`;
+document.getElementById('notation').value = loadNotation() ?? defaultNotation;
 
 document.getElementById('fileName').value = loadFileName() ?? 'composition';
 
