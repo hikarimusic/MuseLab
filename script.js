@@ -335,7 +335,7 @@ function parseNotation(text) {
                 showError(`Invalid instrument "${instStr}" for track "${name}"`);
                 break;
             }
-            if (gainStr !== undefined && !/^\d*\.?\d+s?$/.test(gainStr)) {
+            if (gainStr !== undefined && !/^\d*\.?\d+[sm]?$/.test(gainStr)) {
                 showError(`Invalid gain "${gainStr}" for track "${name}"`);
                 break;
             }
@@ -345,10 +345,11 @@ function parseNotation(text) {
             }
             const inst = instMap[(instStr ?? 'apiano').toLowerCase()];
             const isPerc = inst === 128;
-            const gain = parseFloat(gainStr ?? 1);
+            const mute = /m$/.test(gainStr ?? '');
+            const gain = mute ? 0 : parseFloat(gainStr ?? 1);
             const pan  = parseFloat(panStr ?? 0);
             const solo = /s$/i.test(gainStr ?? '');
-            sections[currentSection].tracks[name] = {inst, isPerc, gain, pan, solo, events: [], pedals: [], blocks: []};
+            sections[currentSection].tracks[name] = {inst, isPerc, gain, pan, solo, mute, events: [], pedals: [], blocks: []};
         } 
         else if (!line.startsWith('-')) {
             const [trackPath, startStr] = line.split(/[\s:]+/).filter(t => t);
@@ -684,7 +685,7 @@ function buildRollData(sections) {
             }
             const info = tracks.get(trkName);
             track.blocks.forEach(block => block.bars?.forEach(b => bars.add(Math.round((offset + b) * 1e6) / 1e6)));
-            if (hasSolo && !track.solo) return;
+            if (track.mute || (hasSolo && !track.solo)) return;
             info.shown = true;
             const muted = track.gain === 0;
             if (!muted) info.muted = false;
