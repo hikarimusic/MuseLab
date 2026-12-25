@@ -470,7 +470,7 @@ function handleTimelineClick(e) {
     const rect = timeline.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const percentage = clickX / rect.width;
-    playbackStartBeat = Math.max(0, Math.min(totalBeats, percentage * totalBeats));
+    playbackStartBeat = Math.max(0, Math.min(totalBeats, Math.round(percentage * totalBeats)));
     if (!isPlaying) revealRollBeat(playbackStartBeat);
     updateRuler();
 }
@@ -1326,7 +1326,7 @@ document.getElementById('timeline').addEventListener('mousemove', (e) => {
     const rect = sec.getBoundingClientRect();
     const len = +sec.querySelector('.timeline-section-beats').textContent;
     const beat = Math.max(0, Math.min(len, (e.clientX - rect.left) / rect.width * len));
-    tip.textContent = +beat.toFixed(1);
+    tip.textContent = Math.round(beat);
     tip.style.left = `${e.clientX}px`;
     tip.style.top = `${e.clientY}px`;
     tip.classList.add('visible');

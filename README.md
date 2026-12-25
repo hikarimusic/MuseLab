@@ -2,7 +2,8 @@
 
 A text-based music composer running in the browser. You write sections, tracks, rhythms and melodies as plain text, play them with General MIDI soundfonts, and export to MIDI, WAV or text.
 
-![MuseLab editor](https://github.com/hikarimusic/MuseLab/raw/main/docs/editor.jpeg)
+![MuseLab editor](https://github.com/hikarimusic/MuseLab/raw/main/Docs/editor.jpeg)
+![Piano roll](https://github.com/hikarimusic/MuseLab/raw/main/Docs/roll.jpeg)
 
 ## Quick Start
 
@@ -65,6 +66,7 @@ a1.drum2: 1
 | Function | Shortcut | Note |
 |---|---|---|
 | Play | `Ctrl + Enter` | Plays from the timeline position. Click the timeline to move it. Press again to stop |
+| Roll | `Ctrl + '` | Shows the notes as a piano roll. Click a note to jump to its notation. Press again to close |
 | Save | `Ctrl + S` | Exports as MIDI (`.mid`), audio (`.wav`), or notation (`.txt`) |
 | Guide | `Ctrl + G` | Shows the notation guide and the instrument, pitch and percussion shortcuts |
 | Example | `Ctrl + E` | Loads an example song. You can also link to one with `?example=<name>` |
