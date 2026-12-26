@@ -166,11 +166,11 @@ function buildEvents(track, start, slots, key) {
     let lastNames = null;
     let lastOctave = '4';
     let pedalStart = null;
-    const overlaps = e => e.time + e.duration > start;
+    const overlaps = e => e.time + e.duration > start + 1e-6;
     while (track.events.length && overlaps(track.events.at(-1))) {
         track.events.pop();
     }
-    while (track.pedals.length && track.pedals.at(-1)[1] > start) {
+    while (track.pedals.length && track.pedals.at(-1)[1] > start + 1e-6) {
         track.pedals.pop();
     }
     const bars = [];
